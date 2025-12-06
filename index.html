@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEON PONG ULTIMATE - Real Global Multiplayer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="paddles.css">
+    <style>
+        /* ==================== SPLASH SCREEN STYLES ==================== */
+        #splashScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 99999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+        }
+
+        #splashScreen.fade-out {
+            opacity: 0;
+            transform: scale(1.1);
+            pointer-events: none;
+        }
+
+        #introVideo {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #000;
+            cursor: pointer;
+        }
+
+        #logoScreen {
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #050510 0%, #0a0a25 50%, #0f0520 100%);
+            animation: fadeIn 0.8s ease-in;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #logoScreen::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 30%, rgba(0, 240, 255, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 80% 70%, rgba(255, 0, 255, 0.1) 0%, transparent 40%);
+            pointer-events: none;
+        }
+
+        #logoScreen::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 0, 0, 0.1) 2px,
+                rgba(0, 0, 0, 0.1) 4px
+            );
+            pointer-events: none;
+        }
+
+        #logoScreen.active {
+            display: flex;
+        }
+
+        .splash-particles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .splash-particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #00f0ff;
+            border-radius: 50%;
+            animation: floatUp 4s ease-in-out infinite;
+        }
+
+        .splash-particle:nth-child(odd) {
+            background: #ff00ff;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(100vh) scale(0); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-100px) scale(1); opacity: 0; }
+        }
+
+        .company-logo {
+            max-width: 250px;
+            max-height: 150px;
+            margin-bottom: 30px;
+            animation: logoFloat 3s ease-in-out infinite, logoGlow 2s ease-in-out infinite;
+            filter: drop-shadow(0 0 30px rgba(0, 240, 255, 0.5));
+        }
+
+        @keyframes logoGlow {
+            0%, 100% { filter: drop-shadow(0 0 20px rgba(0, 240, 255, 0.5)); }
+            50% { filter: drop-shadow(0 0 40px rgba(0, 240, 255, 0.8)) drop-shadow(0 0 60px rgba(255, 0, 255, 0.4)); }
+        }
+
+        .company-name {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(28px, 6vw, 56px);
+            font-weight: 900;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 12px;
+            margin-bottom: 10px;
+            text-shadow: 
+                0 0 10px rgba(0, 240, 255, 0.8),
+                0 0 30px rgba(0, 240, 255, 0.5),
+                0 0 50px rgba(0, 240, 255, 0.3);
+            animation: titlePulse 3s ease-in-out infinite;
+            position: relative;
+            z-index: 10;
+        }
+
+        @keyframes titlePulse {
+            0%, 100% { text-shadow: 0 0 10px rgba(0, 240, 255, 0.8), 0 0 30px rgba(0, 240, 255, 0.5); }
+            50% { text-shadow: 0 0 20px rgba(0, 240, 255, 1), 0 0 50px rgba(0, 240, 255, 0.8), 0 0 80px rgba(255, 0, 255, 0.5); }
+        }
+
+        .tagline {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: clamp(14px, 2vw, 18px);
+            color: rgba(255, 255, 255, 0.6);
+            letter-spacing: 4px;
+            margin-bottom: 50px;
+            font-style: italic;
+            position: relative;
+            z-index: 10;
+        }
+
+        .disclaimer-box {
+            max-width: 600px;
+            padding: 25px 35px;
+            background: rgba(0, 240, 255, 0.05);
+            border: 1px solid rgba(0, 240, 255, 0.2);
+            border-radius: 15px;
+            margin: 0 20px 40px;
+            backdrop-filter: blur(10px);
+            position: relative;
+            z-index: 10;
+            box-shadow: 
+                0 0 30px rgba(0, 240, 255, 0.1),
+                inset 0 0 30px rgba(0, 240, 255, 0.05);
+        }
+
+        .disclaimer-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
+            color: #00f0ff;
+            letter-spacing: 3px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .disclaimer-text {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.7);
+            line-height: 1.8;
+            text-align: center;
+        }
+
+        .disclaimer-text strong {
+            color: #ff00ff;
+        }
+
+        .copyright {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 2px;
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        .continue-prompt {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 4px;
+            color: #000;
+            background: linear-gradient(135deg, #00f0ff, #00cc88);
+            border: none;
+            border-radius: 50px;
+            padding: 18px 50px;
+            cursor: pointer;
+            position: relative;
+            z-index: 10;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            box-shadow: 
+                0 0 20px rgba(0, 240, 255, 0.5),
+                0 0 40px rgba(0, 240, 255, 0.3);
+            animation: buttonPulse 2s ease-in-out infinite;
+        }
+
+        .continue-prompt::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .continue-prompt:hover::before {
+            left: 100%;
+        }
+
+        .continue-prompt:hover {
+            transform: scale(1.05) translateY(-3px);
+            box-shadow: 
+                0 0 30px rgba(0, 240, 255, 0.8),
+                0 0 60px rgba(0, 240, 255, 0.5),
+                0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        @keyframes buttonPulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(0, 240, 255, 0.5), 0 0 40px rgba(0, 240, 255, 0.3); }
+            50% { box-shadow: 0 0 30px rgba(0, 240, 255, 0.8), 0 0 60px rgba(0, 240, 255, 0.5); }
+        }
+
+        .skip-hint {
+            position: absolute;
+            bottom: 30px;
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.3);
+            letter-spacing: 2px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .skip-hint kbd {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 3px 10px;
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            margin: 0 5px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes logoFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-15px); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.6; }
+        }
+
+        #gameContainer {
+            display: none;
+        }
+
+        #gameContainer.active {
+            display: block;
+        }
+
+        /* Video loading state */
+        .video-loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #00f0ff;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
+            letter-spacing: 3px;
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        /* Video Controls Overlay */
+        .video-controls-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding: 30px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .video-controls-overlay.active {
+            display: flex;
+        }
+
+        .video-controls-overlay button {
+            pointer-events: auto;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            padding: 15px 25px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .sound-btn {
+            background: rgba(0, 240, 255, 0.2);
+            border: 2px solid #00f0ff;
+            color: #00f0ff;
+        }
+
+        .sound-btn:hover {
+            background: #00f0ff;
+            color: #000;
+            box-shadow: 0 0 30px rgba(0, 240, 255, 0.6);
+        }
+
+        .sound-btn.active {
+            background: #00ff88;
+            border-color: #00ff88;
+            color: #000;
+        }
+
+        .skip-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .skip-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.6);
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <!-- ==================== SPLASH SCREEN ==================== -->
+    <div id="splashScreen">
+        <!-- Intro Video -->
+        <video id="introVideo" playsinline preload="auto">
+            <source src="intro.mp4" type="video/mp4">
+            <source src="intro.webm" type="video/webm">
+        </video>
+        <div class="video-loading" id="videoLoading">LOADING...</div>
+        
+        <!-- Video Controls Overlay -->
+        <div class="video-controls-overlay" id="videoControls">
+            <button class="sound-btn" id="soundBtn" title="Enable Sound">🔇 CLICK FOR SOUND</button>
+            <button class="skip-btn" id="skipBtn" title="Skip Intro">SKIP ⏭️</button>
+        </div>
+
+        <!-- Logo Screen (shown after video or if no video) -->
+        <div id="logoScreen">
+            <!-- Animated Particles -->
+            <div class="splash-particles" id="splashParticles"></div>
+            
+            <!-- Logo -->
+            <img src="logo.png" alt="NEXIUM DYNAMICS" class="company-logo" onerror="this.style.display='none'">
+            
+            <!-- Company Name -->
+            <div class="company-name">NEXIUM DYNAMICS</div>
+            <div class="tagline">Innovating Interactive Experiences</div>
+            
+            <!-- Disclaimer -->
+            <div class="disclaimer-box">
+                <div class="disclaimer-title">⚠️ DISCLAIMER</div>
+                <p class="disclaimer-text">
+                    This game is provided for <strong>entertainment purposes only</strong>. 
+                    May contain flashing lights and fast-moving visuals that may affect photosensitive players.
+                    <br><br>
+                    Play responsibly and take regular breaks. Not recommended for extended play sessions.
+                </p>
+                <div class="copyright">© 2025 NEXIUM DYNAMICS. All Rights Reserved.</div>
+            </div>
+            
+            <!-- Start Button -->
+            <button class="continue-prompt" id="continueBtn">
+                ▶ PRESS TO START
+            </button>
+            
+            <div class="skip-hint">
+                Press <kbd>ENTER</kbd> or <kbd>SPACE</kbd> to start
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== GAME CONTAINER ==================== -->
+    <div id="gameContainer">
+    <!-- Animated Background -->
+    <div class="bg-container">
+        <div class="cyber-grid"></div>
+        <div class="floating-orbs"></div>
+        <div class="energy-waves"></div>
+        <div class="scanlines"></div>
+        <canvas id="bgCanvas"></canvas>
+    </div>
+
+    <!-- Video Background Overlay -->
+    <div class="video-overlay"></div>
+
+    <!-- Audio Elements - Lobby Music (Track 1-3) -->
+    <audio id="bgm1" loop preload="auto"><source src="music/track1.mp3" type="audio/mpeg"></audio>
+    <audio id="bgm2" loop preload="auto"><source src="music/track2.mp3" type="audio/mpeg"></audio>
+    <audio id="bgm3" loop preload="auto"><source src="music/track3.mp3" type="audio/mpeg"></audio>
+    <!-- Game Music (Track 4-5) -->
+    <audio id="bgm4" loop preload="auto"><source src="music/track4.mp3" type="audio/mpeg"></audio>
+    <audio id="bgm5" loop preload="auto"><source src="music/track5.mp3" type="audio/mpeg"></audio>
+
+    <!-- Audio Controls -->
+    <div class="audio-controls">
+        <button class="audio-btn" id="audioToggle" title="Toggle Sound">
+            <span class="audio-icon">🔊</span>
+        </button>
+        <button class="audio-btn" id="musicToggle" title="Toggle Music">
+            <span class="music-icon">🎵</span>
+        </button>
+    </div>
+
+    <!-- Connection Status -->
+    <div class="connection-status" id="connectionStatus">
+        <span class="status-dot"></span>
+        <span class="status-text">Offline</span>
+    </div>
+
+    <!-- AI Commentary -->
+    <div class="commentary-container" id="commentaryContainer">
+        <div class="commentary-bubble" id="commentaryBubble">
+            <div class="commentary-avatar">🤖</div>
+            <div class="commentary-content">
+                <div class="commentary-name">AI COMMENTATOR</div>
+                <div class="commentary-text" id="commentaryText">Welcome to NEON PONG!</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Title -->
+    <div class="main-title" id="mainTitle">
+        <div class="title-glow"></div>
+        <div class="title-particles"></div>
+        <h1 class="title-text">
+            <span class="letter" style="--delay: 0">N</span>
+            <span class="letter" style="--delay: 1">E</span>
+            <span class="letter" style="--delay: 2">O</span>
+            <span class="letter" style="--delay: 3">N</span>
+            <span class="space"></span>
+            <span class="letter pong" style="--delay: 4">P</span>
+            <span class="letter pong" style="--delay: 5">O</span>
+            <span class="letter pong" style="--delay: 6">N</span>
+            <span class="letter pong" style="--delay: 7">G</span>
+        </h1>
+        <p class="subtitle">ULTIMATE CHAMPIONSHIP</p>
+        <div class="title-underline"></div>
+    </div>
+
+    <!-- Main Menu -->
+    <div id="mainMenu" class="menu-panel glass-panel">
+        <button class="menu-btn primary pulse-border" onclick="Menu.showScreen('newGameMenu')">
+            <span class="btn-icon">🎮</span>
+            <span class="btn-text">NEW GAME</span>
+            <span class="btn-arrow">→</span>
+            <div class="btn-glow"></div>
+        </button>
+        <button class="menu-btn" onclick="Menu.showScreen('multiplayerMenu')">
+            <span class="btn-icon">🌐</span>
+            <span class="btn-text">MULTIPLAYER ONLINE</span>
+            <span class="btn-arrow">→</span>
+            <span class="online-badge">LIVE</span>
+        </button>
+        <button class="menu-btn" onclick="Menu.showScreen('leaderboardMenu')">
+            <span class="btn-icon">🏆</span>
+            <span class="btn-text">LEADERBOARD</span>
+            <span class="btn-arrow">→</span>
+        </button>
+        <button class="menu-btn" onclick="Menu.showScreen('settingsMenu')">
+            <span class="btn-icon">⚙️</span>
+            <span class="btn-text">SETTINGS</span>
+            <span class="btn-arrow">→</span>
+        </button>
+        <button class="menu-btn" onclick="Menu.showScreen('mobileMenu')">
+            <span class="btn-icon">📱</span>
+            <span class="btn-text">PLAY ON MOBILE</span>
+            <span class="btn-arrow">→</span>
+        </button>
+        <button class="menu-btn" onclick="Menu.showScreen('creditsMenu')">
+            <span class="btn-icon">👤</span>
+            <span class="btn-text">CREDITS</span>
+            <span class="btn-arrow">→</span>
+        </button>
+        <button class="menu-btn danger" onclick="Menu.quitGame()">
+            <span class="btn-icon">🚪</span>
+            <span class="btn-text">QUIT GAME</span>
+            <span class="btn-arrow">×</span>
+        </button>
+    </div>
+
+    <!-- New Game Menu -->
+    <div id="newGameMenu" class="menu-panel glass-panel hidden">
+        <h2 class="submenu-title">
+            <span class="title-icon">🎮</span>
+            SELECT MODE
+        </h2>
+        
+        <button class="menu-btn mode-btn" onclick="Menu.selectMode('ai')">
+            <span class="btn-icon">🤖</span>
+            <span class="btn-text">VS COMPUTER</span>
+            <div class="mode-desc">Battle against AI opponent</div>
+        </button>
+        
+        <button class="menu-btn mode-btn" onclick="Menu.selectMode('pvp')">
+            <span class="btn-icon">👥</span>
+            <span class="btn-text">2 PLAYERS</span>
+            <div class="mode-desc">Same device multiplayer</div>
+        </button>
+
+        <div class="divider-text"><span>PLAY WITH FRIENDS</span></div>
+
+        <button class="menu-btn" onclick="Multiplayer.createRoom()">
+            <span class="btn-icon">🏠</span>
+            <span class="btn-text">CREATE PRIVATE ROOM</span>
+            <div class="mode-desc">Invite a friend with code</div>
+        </button>
+
+        <button class="menu-btn" onclick="Multiplayer.showJoinRoom()">
+            <span class="btn-icon">🔗</span>
+            <span class="btn-text">JOIN PRIVATE ROOM</span>
+            <div class="mode-desc">Enter friend's room code</div>
+        </button>
+        
+        <button class="back-btn" onclick="Menu.showScreen('mainMenu')">
+            <span class="back-icon">←</span> BACK TO MENU
+        </button>
+    </div>
+
+    <!-- Player Setup Menu -->
+    <div id="playerSetupMenu" class="menu-panel glass-panel hidden">
+        <h2 class="submenu-title">
+            <span class="title-icon">⚡</span>
+            PLAYER SETUP
+        </h2>
+
+        <!-- Player 1 Setup -->
+        <div class="player-setup-card player1">
+            <div class="player-card-header">
+                <span class="player-number">PLAYER 1</span>
+                <div class="player-badge you">YOU</div>
+            </div>
+            
+            <div class="setup-section">
+                <label class="setup-label">NAME</label>
+                <input type="text" id="player1Name" class="name-input" placeholder="Enter name..." maxlength="12" value="PLAYER 1">
+            </div>
+
+            <div class="setup-section">
+                <label class="setup-label">PADDLE TYPE</label>
+                <div class="paddle-types" id="p1PaddleTypes">
+                    <button class="paddle-type-btn active" data-type="classic" onclick="Menu.selectPaddleType(1, 'classic')">
+                        <div class="paddle-preview classic"></div>
+                        <span>Classic</span>
+                    </button>
+                    <button class="paddle-type-btn" data-type="fire" onclick="Menu.selectPaddleType(1, 'fire')">
+                        <div class="paddle-preview fire"></div>
+                        <span>Fire 🔥</span>
+                    </button>
+                    <button class="paddle-type-btn" data-type="ice" onclick="Menu.selectPaddleType(1, 'ice')">
+                        <div class="paddle-preview ice"></div>
+                        <span>Ice ❄️</span>
+                    </button>
+                    <button class="paddle-type-btn" data-type="magic" onclick="Menu.selectPaddleType(1, 'magic')">
+                        <div class="paddle-preview magic"></div>
+                        <span>Magic ✨</span>
+                    </button>
+                    <button class="paddle-type-btn" data-type="neon" onclick="Menu.selectPaddleType(1, 'neon')">
+                        <div class="paddle-preview neon"></div>
+                        <span>Neon 💜</span>
+                    </button>
+                    <button class="paddle-type-btn" data-type="cyber" onclick="Menu.selectPaddleType(1, 'cyber')">
+                        <div class="paddle-preview cyber"></div>
+                        <span>Cyber 🤖</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="setup-section">
+                <label class="setup-label">PADDLE COLOR</label>
+                <div class="color-picker" id="p1Colors">
+                    <button class="color-btn active" data-color="#00f0ff" style="--color: #00f0ff"></button>
+                    <button class="color-btn" data-color="#ff00ff" style="--color: #ff00ff"></button>
+                    <button class="color-btn" data-color="#00ff88" style="--color: #00ff88"></button>
+                    <button class="color-btn" data-color="#ffcc00" style="--color: #ffcc00"></button>
+                    <button class="color-btn" data-color="#ff6600" style="--color: #ff6600"></button>
+                    <button class="color-btn" data-color="#ff0044" style="--color: #ff0044"></button>
+                    <button class="color-btn" data-color="#aa00ff" style="--color: #aa00ff"></button>
+                    <button class="color-btn" data-color="#ffffff" style="--color: #ffffff"></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Player 2 Setup (for PVP) -->
+        <div class="player-setup-card player2" id="player2Setup">
+            <div class="player-card-header">
+                <span class="player-number">PLAYER 2</span>
+            </div>
+            
+            <div class="setup-section">
+                <label class="setup-label">NAME</label>
+                <input type="text" id="player2Name" class="name-input" placeholder="Enter name..." maxlength="12" value="PLAYER 2">
+            </div>
+
+            <div class="setup-section">
+                <label class="setup-label">PADDLE TYPE</label>
+                <div class="paddle-types" id="p2PaddleTypes">
+                    <button class="paddle-type-btn active" data-type="classic" onclick="Menu.selectPaddleType(2, 'classic')">
+                        <div class="paddle-preview classic"></div>
+                        <span>Classic</span>
+                    </button>
+                    <button class="paddle-type-btn" data-type="fire" onclick="Menu.selectPaddleType(2, 'fire')">
+                        <div class="paddle-preview fire"></div>
+                        <span>Fire 🔥</span>
+                    </button>
+                    <button class="paddle-type-btn" data-type="ice" onclick="Menu.selectPaddleType(2, 'ice')">
+                        <div class="paddle-preview ice"></div>
+                        <span>Ice ❄️</span>
+                    </button>
+                    <button class="paddle-type-btn" data-type="magic" onclick="Menu.selectPaddleType(2, 'magic')">
+                        <div class="paddle-preview magic"></div>
+                        <span>Magic ✨</span>
+                    </button>
+                    <button class="paddle-type-btn" data-type="neon" onclick="Menu.selectPaddleType(2, 'neon')">
+                        <div class="paddle-preview neon"></div>
+                        <span>Neon 💜</span>
+                    </button>
+                    <button class="paddle-type-btn" data-type="cyber" onclick="Menu.selectPaddleType(2, 'cyber')">
+                        <div class="paddle-preview cyber"></div>
+                        <span>Cyber 🤖</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="setup-section">
+                <label class="setup-label">PADDLE COLOR</label>
+                <div class="color-picker" id="p2Colors">
+                    <button class="color-btn" data-color="#00f0ff" style="--color: #00f0ff"></button>
+                    <button class="color-btn active" data-color="#ff00ff" style="--color: #ff00ff"></button>
+                    <button class="color-btn" data-color="#00ff88" style="--color: #00ff88"></button>
+                    <button class="color-btn" data-color="#ffcc00" style="--color: #ffcc00"></button>
+                    <button class="color-btn" data-color="#ff6600" style="--color: #ff6600"></button>
+                    <button class="color-btn" data-color="#ff0044" style="--color: #ff0044"></button>
+                    <button class="color-btn" data-color="#aa00ff" style="--color: #aa00ff"></button>
+                    <button class="color-btn" data-color="#ffffff" style="--color: #ffffff"></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Difficulty (for AI mode) -->
+        <div class="difficulty-section" id="difficultySection">
+            <label class="setup-label center">AI DIFFICULTY</label>
+            <div class="difficulty-grid">
+                <button class="diff-btn active" data-diff="easy" onclick="Menu.setDifficulty('easy')">
+                    <span class="diff-icon">😊</span>
+                    <span class="diff-name">EASY</span>
+                    <span class="diff-desc">Relaxed</span>
+                </button>
+                <button class="diff-btn" data-diff="medium" onclick="Menu.setDifficulty('medium')">
+                    <span class="diff-icon">😐</span>
+                    <span class="diff-name">MEDIUM</span>
+                    <span class="diff-desc">Balanced</span>
+                </button>
+                <button class="diff-btn" data-diff="hard" onclick="Menu.setDifficulty('hard')">
+                    <span class="diff-icon">😤</span>
+                    <span class="diff-name">HARD</span>
+                    <span class="diff-desc">Challenge</span>
+                </button>
+                <button class="diff-btn" data-diff="insane" onclick="Menu.setDifficulty('insane')">
+                    <span class="diff-icon">💀</span>
+                    <span class="diff-name">INSANE</span>
+                    <span class="diff-desc">Impossible</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Power-ups Toggle -->
+        <div class="powerups-section">
+            <label class="setup-label center">POWER-UPS</label>
+            <div class="powerups-toggle">
+                <button class="powerup-toggle-btn active" onclick="Menu.togglePowerups(true)">
+                    <span>⚡ ENABLED</span>
+                </button>
+                <button class="powerup-toggle-btn" onclick="Menu.togglePowerups(false)">
+                    <span>❌ DISABLED</span>
+                </button>
+            </div>
+            <div class="powerups-preview">
+                <div class="powerup-item" title="Speed Boost"><span>⚡</span></div>
+                <div class="powerup-item" title="Grow Paddle"><span>📏</span></div>
+                <div class="powerup-item" title="Shrink Enemy"><span>📉</span></div>
+                <div class="powerup-item" title="Multi Ball"><span>🎱</span></div>
+                <div class="powerup-item" title="Slow Motion"><span>🐢</span></div>
+                <div class="powerup-item" title="Shield"><span>🛡️</span></div>
+            </div>
+        </div>
+
+        <button class="start-game-btn" onclick="Game.start()">
+            <span class="btn-icon">▶️</span>
+            <span>START GAME</span>
+            <div class="btn-particles"></div>
+        </button>
+        
+        <button class="back-btn" onclick="Menu.showScreen('newGameMenu')">
+            <span class="back-icon">←</span> BACK
+        </button>
+    </div>
+
+    <!-- Multiplayer Menu (Global Matchmaking) -->
+    <div id="multiplayerMenu" class="menu-panel glass-panel hidden">
+        <h2 class="submenu-title">
+            <span class="title-icon">🌐</span>
+            GLOBAL MULTIPLAYER
+        </h2>
+
+        <div class="online-stats">
+            <div class="stat-box">
+                <span class="stat-number" id="playersOnline">--</span>
+                <span class="stat-label">PLAYERS ONLINE</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-number" id="matchesLive">--</span>
+                <span class="stat-label">MATCHES LIVE</span>
+            </div>
+        </div>
+
+        <!-- Player Setup Before Find Match -->
+        <div class="multiplayer-setup">
+            <div class="setup-section">
+                <label class="setup-label">YOUR NAME</label>
+                <input type="text" id="onlinePlayerName" class="name-input" placeholder="Enter your name..." maxlength="12" value="PLAYER">
+            </div>
+
+            <div class="setup-section">
+                <label class="setup-label">PADDLE STYLE</label>
+                <div class="paddle-types-row" id="onlinePaddleTypes">
+                    <button class="paddle-type-btn-sm active" data-type="classic" onclick="Multiplayer.setMyPaddle('classic')">
+                        <div class="paddle-preview-sm classic"></div>
+                        <span>Classic</span>
+                    </button>
+                    <button class="paddle-type-btn-sm" data-type="fire" onclick="Multiplayer.setMyPaddle('fire')">
+                        <div class="paddle-preview-sm fire"></div>
+                        <span>Fire 🔥</span>
+                    </button>
+                    <button class="paddle-type-btn-sm" data-type="ice" onclick="Multiplayer.setMyPaddle('ice')">
+                        <div class="paddle-preview-sm ice"></div>
+                        <span>Ice ❄️</span>
+                    </button>
+                    <button class="paddle-type-btn-sm" data-type="magic" onclick="Multiplayer.setMyPaddle('magic')">
+                        <div class="paddle-preview-sm magic"></div>
+                        <span>Magic ✨</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="setup-section">
+                <label class="setup-label">PADDLE COLOR</label>
+                <div class="color-picker" id="onlineColors">
+                    <button class="color-btn active" data-color="#00f0ff" style="--color: #00f0ff" onclick="Multiplayer.setMyColor('#00f0ff')"></button>
+                    <button class="color-btn" data-color="#ff00ff" style="--color: #ff00ff" onclick="Multiplayer.setMyColor('#ff00ff')"></button>
+                    <button class="color-btn" data-color="#00ff88" style="--color: #00ff88" onclick="Multiplayer.setMyColor('#00ff88')"></button>
+                    <button class="color-btn" data-color="#ffcc00" style="--color: #ffcc00" onclick="Multiplayer.setMyColor('#ffcc00')"></button>
+                    <button class="color-btn" data-color="#ff6600" style="--color: #ff6600" onclick="Multiplayer.setMyColor('#ff6600')"></button>
+                    <button class="color-btn" data-color="#ff0044" style="--color: #ff0044" onclick="Multiplayer.setMyColor('#ff0044')"></button>
+                </div>
+            </div>
+        </div>
+
+        <button class="menu-btn matchmaking-btn primary" onclick="Multiplayer.findMatch()">
+            <span class="btn-icon">🎯</span>
+            <span class="btn-text">FIND MATCH</span>
+            <div class="mode-desc">Auto-match with players worldwide</div>
+            <div class="matchmaking-animation"></div>
+        </button>
+
+        <div class="server-info">
+            <span class="server-dot"></span>
+            <span>Connected to Global Server</span>
+        </div>
+        
+        <button class="back-btn" onclick="Menu.showScreen('mainMenu')">
+            <span class="back-icon">←</span> BACK TO MENU
+        </button>
+    </div>
+
+    <!-- Matchmaking Screen -->
+    <div id="matchmakingScreen" class="menu-panel glass-panel hidden">
+        <h2 class="submenu-title">
+            <span class="title-icon">🔍</span>
+            FINDING OPPONENT
+        </h2>
+
+        <div class="matchmaking-container">
+            <div class="matchmaking-visual">
+                <div class="radar-container">
+                    <div class="radar-sweep"></div>
+                    <div class="radar-dot" id="radarDot1"></div>
+                    <div class="radar-dot" id="radarDot2"></div>
+                    <div class="radar-dot" id="radarDot3"></div>
+                    <div class="radar-center">
+                        <span>YOU</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="matchmaking-status">
+                <div class="status-text" id="matchmakingStatus">Searching for opponents...</div>
+                <div class="queue-info">
+                    <span id="queueCount">0</span> players in queue
+                </div>
+                <div class="search-time">
+                    Search time: <span id="searchTime">0:00</span>
+                </div>
+            </div>
+
+            <div class="matchmaking-regions">
+                <div class="region active"><span>🌎</span> Americas</div>
+                <div class="region"><span>🌍</span> Europe</div>
+                <div class="region"><span>🌏</span> Asia</div>
+            </div>
+        </div>
+
+        <button class="cancel-btn" onclick="Multiplayer.cancelSearch()">
+            <span>✕</span> CANCEL SEARCH
+        </button>
+    </div>
+
+    <!-- Opponent Found Screen -->
+    <div id="opponentFoundScreen" class="menu-panel glass-panel hidden">
+        <h2 class="submenu-title found-title">
+            <span class="title-icon">⚔️</span>
+            OPPONENT FOUND!
+        </h2>
+
+        <div class="vs-container">
+            <div class="player-card you">
+                <div class="player-avatar-large" id="yourAvatar">
+                    <div class="avatar-glow"></div>
+                    <span>YOU</span>
+                </div>
+                <div class="player-name" id="yourName">PLAYER</div>
+                <div class="player-rank">⭐ Challenger</div>
+            </div>
+
+            <div class="vs-badge-large">
+                <span>VS</span>
+            </div>
+
+            <div class="player-card opponent">
+                <div class="player-avatar-large" id="opponentAvatar">
+                    <div class="avatar-glow"></div>
+                    <span>???</span>
+                </div>
+                <div class="player-name" id="opponentName">OPPONENT</div>
+                <div class="player-rank" id="opponentRank">⭐ Challenger</div>
+                <div class="player-region" id="opponentRegion">🌍 Unknown</div>
+            </div>
+        </div>
+
+        <div class="match-countdown">
+            <div class="countdown-text">Match starting in</div>
+            <div class="countdown-number" id="matchCountdown">5</div>
+        </div>
+    </div>
+
+    <!-- Private Room Screen -->
+    <div id="privateRoomScreen" class="menu-panel glass-panel hidden">
+        <h2 class="submenu-title">
+            <span class="title-icon">🏠</span>
+            PRIVATE ROOM
+        </h2>
+
+        <div class="room-code-display">
+            <div class="room-code-label">ROOM CODE</div>
+            <div class="room-code" id="roomCode">------</div>
+            <button class="copy-btn" onclick="Multiplayer.copyCode()">
+                <span>📋</span> Copy Code
+            </button>
+        </div>
+
+        <div class="room-players">
+            <!-- Host -->
+            <div class="room-player host">
+                <div class="player-badge">HOST (YOU)</div>
+                <input type="text" class="player-name-input" id="hostName" placeholder="Your name" maxlength="12">
+                
+                <div class="paddle-selector">
+                    <label>Paddle Type</label>
+                    <div class="paddle-types-mini" id="hostPaddleTypes">
+                        <button class="paddle-type-mini active" data-type="classic" onclick="Multiplayer.selectPaddle('host', 'classic')">Classic</button>
+                        <button class="paddle-type-mini" data-type="fire" onclick="Multiplayer.selectPaddle('host', 'fire')">🔥 Fire</button>
+                        <button class="paddle-type-mini" data-type="ice" onclick="Multiplayer.selectPaddle('host', 'ice')">❄️ Ice</button>
+                        <button class="paddle-type-mini" data-type="magic" onclick="Multiplayer.selectPaddle('host', 'magic')">✨ Magic</button>
+                    </div>
+                </div>
+
+                <div class="color-selector">
+                    <label>Color</label>
+                    <div class="colors-mini" id="hostColors">
+                        <button class="color-mini active" data-color="#00f0ff" style="background:#00f0ff" onclick="Multiplayer.selectColor('host', '#00f0ff')"></button>
+                        <button class="color-mini" data-color="#ff00ff" style="background:#ff00ff" onclick="Multiplayer.selectColor('host', '#ff00ff')"></button>
+                        <button class="color-mini" data-color="#00ff88" style="background:#00ff88" onclick="Multiplayer.selectColor('host', '#00ff88')"></button>
+                        <button class="color-mini" data-color="#ffcc00" style="background:#ffcc00" onclick="Multiplayer.selectColor('host', '#ffcc00')"></button>
+                    </div>
+                </div>
+
+                <button class="ready-btn" id="hostReadyBtn" onclick="Multiplayer.toggleReady('host')">
+                    <span class="ready-icon">✓</span>
+                    <span class="ready-text">READY</span>
+                </button>
+            </div>
+
+            <div class="vs-divider"><span>VS</span></div>
+
+            <!-- Guest -->
+            <div class="room-player guest" id="guestContainer">
+                <div class="player-badge waiting" id="guestBadge">WAITING FOR PLAYER...</div>
+                <div class="guest-name" id="guestDisplayName">---</div>
+                <div class="guest-paddle" id="guestPaddleDisplay">
+                    <div class="paddle-preview-small classic"></div>
+                </div>
+                <div class="guest-ready" id="guestReadyDisplay">
+                    <span class="not-ready">NOT READY</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="room-countdown hidden" id="roomCountdown">
+            <div class="countdown-text">Game starting in</div>
+            <div class="countdown-number" id="roomCountdownNumber">5</div>
+        </div>
+
+        <button class="back-btn" onclick="Multiplayer.leaveRoom()">
+            <span class="back-icon">←</span> LEAVE ROOM
+        </button>
+    </div>
+
+    <!-- Join Room Screen -->
+    <div id="joinRoomScreen" class="menu-panel glass-panel hidden">
+        <h2 class="submenu-title">
+            <span class="title-icon">🔗</span>
+            JOIN ROOM
+        </h2>
+
+        <div class="join-form">
+            <label class="setup-label">ENTER ROOM CODE</label>
+            <input type="text" class="room-code-input" id="joinCodeInput" maxlength="6" placeholder="XXXXXX">
+            <button class="join-btn" onclick="Multiplayer.joinRoom()">
+                <span>🔌</span> CONNECT
+            </button>
+        </div>
+
+        <div class="connecting-status hidden" id="connectingStatus">
+            <div class="loader"></div>
+            <span>Connecting to room...</span>
+        </div>
+
+        <button class="back-btn" onclick="Menu.showScreen('multiplayerMenu')">
+            <span class="back-icon">←</span> BACK
+        </button>
+    </div>
+
+    <!-- Guest Lobby Screen -->
+    <div id="guestLobbyScreen" class="menu-panel glass-panel hidden">
+        <h2 class="submenu-title">
+            <span class="title-icon">🏠</span>
+            PRIVATE ROOM
+        </h2>
+
+        <div class="room-code-display small">
+            <div class="room-code-label">ROOM CODE</div>
+            <div class="room-code" id="guestRoomCode">------</div>
+        </div>
+
+        <div class="room-players">
+            <!-- Host Display -->
+            <div class="room-player host">
+                <div class="player-badge">HOST</div>
+                <div class="guest-name" id="hostDisplayName">HOST</div>
+                <div class="guest-paddle" id="hostPaddleDisplay">
+                    <div class="paddle-preview-small classic"></div>
+                </div>
+                <div class="guest-ready" id="hostReadyDisplay">
+                    <span class="not-ready">NOT READY</span>
+                </div>
+            </div>
+
+            <div class="vs-divider"><span>VS</span></div>
+
+            <!-- Guest (You) -->
+            <div class="room-player guest you">
+                <div class="player-badge">GUEST (YOU)</div>
+                <input type="text" class="player-name-input" id="guestName" placeholder="Your name" maxlength="12">
+                
+                <div class="paddle-selector">
+                    <label>Paddle Type</label>
+                    <div class="paddle-types-mini" id="guestPaddleTypes">
+                        <button class="paddle-type-mini active" data-type="classic" onclick="Multiplayer.selectPaddle('guest', 'classic')">Classic</button>
+                        <button class="paddle-type-mini" data-type="fire" onclick="Multiplayer.selectPaddle('guest', 'fire')">🔥 Fire</button>
+                        <button class="paddle-type-mini" data-type="ice" onclick="Multiplayer.selectPaddle('guest', 'ice')">❄️ Ice</button>
+                        <button class="paddle-type-mini" data-type="magic" onclick="Multiplayer.selectPaddle('guest', 'magic')">✨ Magic</button>
+                    </div>
+                </div>
+
+                <div class="color-selector">
+                    <label>Color</label>
+                    <div class="colors-mini" id="guestColors">
+                        <button class="color-mini" data-color="#00f0ff" style="background:#00f0ff" onclick="Multiplayer.selectColor('guest', '#00f0ff')"></button>
+                        <button class="color-mini active" data-color="#ff00ff" style="background:#ff00ff" onclick="Multiplayer.selectColor('guest', '#ff00ff')"></button>
+                        <button class="color-mini" data-color="#00ff88" style="background:#00ff88" onclick="Multiplayer.selectColor('guest', '#00ff88')"></button>
+                        <button class="color-mini" data-color="#ffcc00" style="background:#ffcc00" onclick="Multiplayer.selectColor('guest', '#ffcc00')"></button>
+                    </div>
+                </div>
+
+                <button class="ready-btn" id="guestReadyBtn" onclick="Multiplayer.toggleReady('guest')">
+                    <span class="ready-icon">✓</span>
+                    <span class="ready-text">READY</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="room-countdown hidden" id="guestRoomCountdown">
+            <div class="countdown-text">Game starting in</div>
+            <div class="countdown-number" id="guestCountdownNumber">5</div>
+        </div>
+
+        <button class="back-btn" onclick="Multiplayer.leaveRoom()">
+            <span class="back-icon">←</span> LEAVE ROOM
+        </button>
+    </div>
+
+    <!-- Settings Menu -->
+    <div id="settingsMenu" class="menu-panel glass-panel hidden">
+        <h2 class="submenu-title">
+            <span class="title-icon">⚙️</span>
+            SETTINGS
+        </h2>
+
+        <div class="settings-section">
+            <h3 class="section-title">🔊 AUDIO</h3>
+            <div class="setting-row">
+                <span>Sound Effects</span>
+                <label class="toggle">
+                    <input type="checkbox" id="sfxToggle" checked>
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-row">
+                <span>SFX Volume</span>
+                <input type="range" id="sfxVolume" class="volume-slider" min="0" max="100" value="50">
+                <span class="volume-value" id="sfxVolumeVal">50%</span>
+            </div>
+            <div class="setting-row">
+                <span>Background Music</span>
+                <label class="toggle">
+                    <input type="checkbox" id="bgmToggle" checked>
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-row">
+                <span>Music Volume</span>
+                <input type="range" id="bgmVolume" class="volume-slider" min="0" max="100" value="30">
+                <span class="volume-value" id="bgmVolumeVal">30%</span>
+            </div>
+            <div class="setting-row">
+                <span>Lobby Music</span>
+                <div class="track-selector">
+                    <button class="track-btn active" data-track="lobby" onclick="Audio.selectLobbyTrack(1)">Track 1</button>
+                    <button class="track-btn" data-track="lobby" onclick="Audio.selectLobbyTrack(2)">Track 2</button>
+                    <button class="track-btn" data-track="lobby" onclick="Audio.selectLobbyTrack(3)">Track 3</button>
+                </div>
+            </div>
+            <div class="setting-row">
+                <span>Game Music</span>
+                <div class="track-selector">
+                    <button class="track-btn active" data-track="game" onclick="Audio.selectGameTrack(4)">Track 4</button>
+                    <button class="track-btn" data-track="game" onclick="Audio.selectGameTrack(5)">Track 5</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h3 class="section-title">🎮 GAMEPLAY</h3>
+            <div class="setting-row">
+                <span>Screen Shake</span>
+                <label class="toggle">
+                    <input type="checkbox" id="shakeToggle" checked>
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-row">
+                <span>Particle Effects</span>
+                <label class="toggle">
+                    <input type="checkbox" id="particleToggle" checked>
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-row">
+                <span>AI Commentary</span>
+                <label class="toggle">
+                    <input type="checkbox" id="commentaryToggle" checked>
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            <div class="setting-row">
+                <span>Win Score</span>
+                <div class="score-selector">
+                    <button class="score-btn" onclick="Settings.setWinScore(5)">5</button>
+                    <button class="score-btn active" onclick="Settings.setWinScore(7)">7</button>
+                    <button class="score-btn" onclick="Settings.setWinScore(11)">11</button>
+                    <button class="score-btn" onclick="Settings.setWinScore(21)">21</button>
+                </div>
+            </div>
+        </div>
+        
+        <button class="back-btn" onclick="Menu.showScreen('mainMenu')">
+            <span class="back-icon">←</span> BACK TO MENU
+        </button>
+    </div>
+
+    <!-- Leaderboard Menu -->
+    <div id="leaderboardMenu" class="menu-panel glass-panel hidden">
+        <h2 class="submenu-title">
+            <span class="title-icon">🏆</span>
+            LEADERBOARD
+        </h2>
+
+        <div class="leaderboard-tabs">
+            <button class="tab-btn active" onclick="Leaderboard.show('all')">ALL TIME</button>
+            <button class="tab-btn" onclick="Leaderboard.show('today')">TODAY</button>
+            <button class="tab-btn" onclick="Leaderboard.show('week')">THIS WEEK</button>
+        </div>
+
+        <div class="leaderboard-list" id="leaderboardList">
+            <div class="loading">Loading...</div>
+        </div>
+        
+        <button class="back-btn" onclick="Menu.showScreen('mainMenu')">
+            <span class="back-icon">←</span> BACK TO MENU
+        </button>
+    </div>
+
+    <!-- Mobile QR Menu -->
+    <div id="mobileMenu" class="menu-panel glass-panel hidden">
+        <h2 class="submenu-title">
+            <span class="title-icon">📱</span>
+            PLAY ON MOBILE
+        </h2>
+
+        <div class="qr-container">
+            <div class="qr-code">
+                <img src="qrcode.png" alt="QR Code" onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\'qr-placeholder\'>Add qrcode.png file to your project folder</div>'">
+            </div>
+            <p class="qr-instruction">Scan this QR code with your mobile device to play on the go!</p>
+        </div>
+        
+        <button class="back-btn" onclick="Menu.showScreen('mainMenu')">
+            <span class="back-icon">←</span> BACK TO MENU
+        </button>
+    </div>
+
+    <!-- Credits Menu -->
+    <div id="creditsMenu" class="menu-panel glass-panel hidden">
+        <h2 class="submenu-title">
+            <span class="title-icon">👤</span>
+            CREDITS
+        </h2>
+
+        <div class="credits-content">
+            <div class="credit-item main-credit">
+                <div class="credit-role">Created By</div>
+                <div class="credit-name highlight">NEXIUM DYNAMICS</div>
+            </div>
+            <div class="credit-item">
+                <div class="credit-role">Development Assistance</div>
+                <div class="credit-name">Claude</div>
+            </div>
+            <div class="credit-item">
+                <div class="credit-role">AI Commentary</div>
+                <div class="credit-name">Gemini</div>
+            </div>
+            <div class="version-info">
+                <span>NEON PONG ULTIMATE v9.0</span>
+                <span>@2025 All Rights Reserved</span>
+            </div>
+        </div>
+        
+        <button class="back-btn" onclick="Menu.showScreen('mainMenu')">
+            <span class="back-icon">←</span> BACK TO MENU
+        </button>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="gameScreen" class="hidden">
+        <div class="game-container">
+            <!-- Game Header -->
+            <div class="game-header">
+                <div class="player-score-display left">
+                    <div class="player-avatar" id="p1Avatar">
+                        <div class="avatar-paddle" id="p1AvatarPaddle"></div>
+                    </div>
+                    <div class="player-info">
+                        <div class="player-name" id="p1NameDisplay">PLAYER 1</div>
+                        <div class="player-score" id="score1">0</div>
+                    </div>
+                </div>
+
+                <div class="game-center-info">
+                    <div class="vs-text">VS</div>
+                    <div class="game-mode" id="gameModeDisplay">VS COMPUTER</div>
+                    <div class="game-timer" id="gameTimer">0:00</div>
+                </div>
+
+                <div class="player-score-display right">
+                    <div class="player-info">
+                        <div class="player-name" id="p2NameDisplay">PLAYER 2</div>
+                        <div class="player-score" id="score2">0</div>
+                    </div>
+                    <div class="player-avatar" id="p2Avatar">
+                        <div class="avatar-paddle" id="p2AvatarPaddle"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game Canvas Area -->
+            <div class="game-area">
+                <div class="canvas-wrapper" id="canvasWrapper">
+                    <canvas id="gameCanvas"></canvas>
+                    <div class="countdown-overlay hidden" id="countdownOverlay">
+                        <div class="countdown-number" id="countdownNumber">3</div>
+                    </div>
+                </div>
+
+                <!-- Chat Panel (for online) -->
+                <div class="chat-panel hidden" id="chatPanel">
+                    <div class="chat-header">
+                        <span>💬 CHAT</span>
+                        <button class="chat-minimize" onclick="Chat.toggle()">−</button>
+                    </div>
+                    <div class="chat-messages" id="chatMessages"></div>
+                    <div class="emoji-bar">
+                        <button onclick="Chat.sendEmoji('👍')">👍</button>
+                        <button onclick="Chat.sendEmoji('😂')">😂</button>
+                        <button onclick="Chat.sendEmoji('🔥')">🔥</button>
+                        <button onclick="Chat.sendEmoji('😤')">😤</button>
+                        <button onclick="Chat.sendEmoji('👏')">👏</button>
+                        <button onclick="Chat.sendEmoji('💪')">💪</button>
+                        <button onclick="Chat.sendEmoji('GG')">GG</button>
+                        <button onclick="Chat.sendEmoji('🏆')">🏆</button>
+                    </div>
+                    <div class="chat-input-area">
+                        <input type="text" id="chatInput" placeholder="Type message..." maxlength="50">
+                        <button onclick="Chat.send()">➤</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Game Stats -->
+            <div class="game-stats">
+                <div class="stat">
+                    <span class="stat-label">RALLY</span>
+                    <span class="stat-value" id="rallyCount">0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">BEST</span>
+                    <span class="stat-value" id="bestRally">0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">SPEED</span>
+                    <span class="stat-value" id="ballSpeed">100%</span>
+                </div>
+                <div class="stat online-only hidden" id="pingDisplay">
+                    <span class="stat-label">PING</span>
+                    <span class="stat-value" id="pingValue">--ms</span>
+                </div>
+            </div>
+
+            <!-- Game Controls -->
+            <div class="game-controls">
+                <button class="control-btn" onclick="Game.togglePause()">
+                    <span id="pauseIcon">⏸️</span>
+                    <span id="pauseText">PAUSE</span>
+                </button>
+                <div class="controls-hint" id="controlsHint">
+                    <span class="key">W</span><span class="key">S</span> Move
+                </div>
+                <button class="control-btn danger" onclick="Game.confirmExit()">
+                    🏠 MENU
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameOverScreen" class="menu-panel glass-panel hidden">
+        <div class="game-over-content">
+            <div class="winner-crown">👑</div>
+            <div class="winner-title">VICTORY!</div>
+            <div class="winner-name" id="winnerName">PLAYER 1</div>
+
+            <div class="final-scores">
+                <div class="final-score">
+                    <span class="fs-name" id="fs1Name">P1</span>
+                    <span class="fs-value" id="fs1Score">0</span>
+                </div>
+                <span class="fs-divider">-</span>
+                <div class="final-score">
+                    <span class="fs-value" id="fs2Score">0</span>
+                    <span class="fs-name" id="fs2Name">P2</span>
+                </div>
+            </div>
+
+            <div class="game-stats-final">
+                <div class="stat-card">
+                    <span class="stat-icon">🏓</span>
+                    <span class="stat-value" id="finalBestRally">0</span>
+                    <span class="stat-name">Best Rally</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-icon">💥</span>
+                    <span class="stat-value" id="finalTotalHits">0</span>
+                    <span class="stat-name">Total Hits</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-icon">⏱️</span>
+                    <span class="stat-value" id="finalTime">0:00</span>
+                    <span class="stat-name">Duration</span>
+                </div>
+            </div>
+
+            <div class="game-over-buttons">
+                <button class="menu-btn primary" onclick="Game.playAgain()">
+                    <span class="btn-icon">🔄</span>
+                    <span class="btn-text">PLAY AGAIN</span>
+                </button>
+                <button class="menu-btn" onclick="Game.exitToMenu()">
+                    <span class="btn-icon">🏠</span>
+                    <span class="btn-text">MAIN MENU</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Exit Confirmation Modal -->
+    <div id="exitModal" class="modal-overlay hidden">
+        <div class="modal-content glass-panel">
+            <div class="modal-icon">⚠️</div>
+            <h3>EXIT GAME?</h3>
+            <p>Your progress will be lost!</p>
+            <div class="modal-buttons">
+                <button class="modal-btn danger" onclick="Game.exitToMenu()">EXIT</button>
+                <button class="modal-btn" onclick="Game.closeModal()">CANCEL</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer"></div>
+
+    <!-- Initial Loading Screen (App Start) -->
+    <div id="loadingScreen" class="loading-screen">
+        <div class="loading-content">
+            <div class="loading-logo">
+                <span class="loading-letter">N</span>
+                <span class="loading-letter">E</span>
+                <span class="loading-letter">O</span>
+                <span class="loading-letter">N</span>
+                <span class="loading-space"></span>
+                <span class="loading-letter">P</span>
+                <span class="loading-letter">O</span>
+                <span class="loading-letter">N</span>
+                <span class="loading-letter">G</span>
+            </div>
+            <div class="loading-bar">
+                <div class="loading-progress"></div>
+            </div>
+            <div class="loading-text">INITIALIZING...</div>
+        </div>
+    </div>
+
+    <!-- Game Loading Screen (Before Match) -->
+    <div id="gameLoadingScreen" class="game-loading-screen hidden">
+        <div class="game-loading-content">
+            <div class="game-loading-bg">
+                <div class="loading-grid"></div>
+                <div class="loading-particles"></div>
+            </div>
+            
+            <div class="game-loading-header">
+                <div class="loading-mode" id="loadingMode">VS COMPUTER</div>
+                <div class="loading-difficulty" id="loadingDifficulty">EASY MODE</div>
+            </div>
+
+            <div class="game-loading-players">
+                <div class="loading-player left">
+                    <div class="loading-player-paddle" id="loadingP1Paddle"></div>
+                    <div class="loading-player-name" id="loadingP1Name">PLAYER 1</div>
+                </div>
+                <div class="loading-vs">
+                    <div class="loading-vs-circle">
+                        <span>VS</span>
+                    </div>
+                </div>
+                <div class="loading-player right">
+                    <div class="loading-player-paddle" id="loadingP2Paddle"></div>
+                    <div class="loading-player-name" id="loadingP2Name">PLAYER 2</div>
+                </div>
+            </div>
+
+            <div class="game-loading-progress">
+                <div class="progress-container">
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" id="loadingProgressBar"></div>
+                        <div class="progress-bar-glow"></div>
+                    </div>
+                    <div class="progress-percent" id="loadingPercent">0%</div>
+                </div>
+                <div class="loading-status" id="loadingStatus">Initializing game engine...</div>
+            </div>
+
+            <div class="loading-tips">
+                <div class="tip-icon">💡</div>
+                <div class="tip-text" id="loadingTip">TIP: Use power-ups strategically to gain advantage!</div>
+            </div>
+
+            <div class="loading-spinner">
+                <div class="spinner-ring"></div>
+                <div class="spinner-ring"></div>
+                <div class="spinner-ring"></div>
+            </div>
+        </div>
+    </div>
+
+    </div> <!-- End of gameContainer -->
+
+    <!-- Splash Screen Script -->
+    <script>
+        // Splash Screen Handler
+        (function() {
+            const splashScreen = document.getElementById('splashScreen');
+            const introVideo = document.getElementById('introVideo');
+            const logoScreen = document.getElementById('logoScreen');
+            const continueBtn = document.getElementById('continueBtn');
+            const gameContainer = document.getElementById('gameContainer');
+            const videoLoading = document.getElementById('videoLoading');
+            const videoControls = document.getElementById('videoControls');
+            const soundBtn = document.getElementById('soundBtn');
+            const skipBtn = document.getElementById('skipBtn');
+            const splashParticles = document.getElementById('splashParticles');
+            
+            let videoHasSound = false;
+            let videoIsPlaying = false;
+            
+            // Create floating particles for logo screen
+            function createParticles() {
+                for (let i = 0; i < 30; i++) {
+                    const particle = document.createElement('div');
+                    particle.className = 'splash-particle';
+                    particle.style.left = Math.random() * 100 + '%';
+                    particle.style.animationDelay = Math.random() * 4 + 's';
+                    particle.style.animationDuration = (3 + Math.random() * 3) + 's';
+                    splashParticles.appendChild(particle);
+                }
+            }
+            
+            // Show logo screen (after video or if no video)
+            function showLogoScreen() {
+                if (logoScreen.classList.contains('active')) return; // Already showing
+                
+                introVideo.pause();
+                introVideo.style.display = 'none';
+                videoLoading.style.display = 'none';
+                videoControls.classList.remove('active');
+                logoScreen.classList.add('active');
+                createParticles();
+            }
+            
+            // Start the game
+            function startGame() {
+                splashScreen.classList.add('fade-out');
+                setTimeout(() => {
+                    splashScreen.style.display = 'none';
+                    gameContainer.classList.add('active');
+                    
+                    // Initialize audio on first interaction
+                    if (typeof Audio !== 'undefined' && Audio.init) {
+                        Audio.init();
+                    }
+                    
+                    // Play lobby music
+                    if (typeof Audio !== 'undefined' && Audio.playLobbyMusic) {
+                        Audio.playLobbyMusic();
+                    }
+                }, 800);
+            }
+            
+            // Toggle sound
+            function toggleSound() {
+                videoHasSound = !videoHasSound;
+                introVideo.muted = !videoHasSound;
+                
+                if (videoHasSound) {
+                    soundBtn.innerHTML = '🔊 SOUND ON';
+                    soundBtn.classList.add('active');
+                } else {
+                    soundBtn.innerHTML = '🔇 CLICK FOR SOUND';
+                    soundBtn.classList.remove('active');
+                }
+            }
+            
+            // Try to play video
+            function tryPlayVideo() {
+                // Start muted (browsers require this for autoplay)
+                introVideo.muted = true;
+                introVideo.play().then(() => {
+                    console.log('Video started playing');
+                    videoIsPlaying = true;
+                    videoLoading.style.display = 'none';
+                    videoControls.classList.add('active');
+                }).catch((err) => {
+                    console.log('Video autoplay failed:', err);
+                    // If autoplay fails, show logo screen
+                    showLogoScreen();
+                });
+            }
+            
+            // Video can play - start it
+            introVideo.addEventListener('canplay', () => {
+                if (!videoIsPlaying && !logoScreen.classList.contains('active')) {
+                    tryPlayVideo();
+                }
+            });
+            
+            // Video loaded
+            introVideo.addEventListener('loadeddata', () => {
+                console.log('Video loaded, duration:', introVideo.duration, 'seconds');
+                videoLoading.style.display = 'none';
+            });
+            
+            // Video ended - show logo screen
+            introVideo.addEventListener('ended', () => {
+                console.log('Video ended naturally');
+                showLogoScreen();
+            });
+            
+            // Handle video error (if file not found, skip to logo)
+            introVideo.addEventListener('error', (e) => {
+                console.log('Intro video error, showing logo screen');
+                showLogoScreen();
+            });
+            
+            // Sound button click
+            soundBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleSound();
+            });
+            
+            // Skip button click
+            skipBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showLogoScreen();
+            });
+            
+            // Fallback: If video doesn't start within 3 seconds, show logo
+            setTimeout(() => {
+                if (!videoIsPlaying && !logoScreen.classList.contains('active')) {
+                    console.log('Video timeout - showing logo screen');
+                    showLogoScreen();
+                }
+            }, 3000);
+            
+            // Start game on button click
+            continueBtn.addEventListener('click', startGame);
+            
+            // Keyboard controls
+            document.addEventListener('keydown', (e) => {
+                // On logo screen - Enter or Space starts game
+                if (logoScreen.classList.contains('active') && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    startGame();
+                }
+                // During video - Escape or Space skips
+                else if (videoIsPlaying && !logoScreen.classList.contains('active') && (e.key === 'Escape' || e.key === ' ')) {
+                    e.preventDefault();
+                    showLogoScreen();
+                }
+            });
+            
+            // Try to load and play video immediately
+            introVideo.load();
+        })();
+    </script>
+
+    <script src="game.js"></script>
+</body>
+</html>
